@@ -1,0 +1,219 @@
+blueprint:
+  name: Zigbee2MQTT - Moes ERS-10TZBVB-AA Smart Button (MQTT Device Trigger)
+  description: >
+    Blueprint für den Moes / Tuya Smart Button **ERS-10TZBVB-AA** (TS004F) über Zigbee2MQTT.
+
+
+    Nutzt MQTT-Device-Trigger (empfohlener Weg seit Z2M 2.0) – die Automation läuft
+    nur, wenn der ausgewählte Taster eine passende Aktion sendet. Es wird keine
+    `sensor.*_action`-Entität benötigt.
+
+
+    **Betriebsarten des Tasters** (Umschalten per Dreifach-Klick):
+
+    - **event** – liefert `single`, `double`, `hold` (empfohlen für Automationen)
+
+    - **command** – liefert `on`, `off`, `brightness_*`, `color_temperature_move`
+      (eigentlich für direkte Gruppensteuerung gedacht)
+
+
+    Hinweis: Die MQTT-Device-Trigger legt Z2M erst an, wenn eine Aktion das erste Mal
+    gesendet wurde. Die Automation funktioniert trotzdem sofort – fehlende Trigger
+    werden nachgeladen, sobald die Aktion erstmals auftritt.
+  domain: automation
+  source_url: https://github.com/painky/home-assistant-blueprints/blob/main/automation/remote/moes-ers-10tzbvb-aa.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    zigbee_device:
+      name: Taster (Zigbee2MQTT-Gerät)
+      description: Den Moes ERS-10TZBVB-AA auswählen.
+      selector:
+        device:
+          filter:
+            - integration: mqtt
+    mode:
+      name: Automationsmodus
+      description: https://www.home-assistant.io/docs/automation/modes/
+      default: parallel
+      selector:
+        select:
+          mode: dropdown
+          options:
+            - single
+            - restart
+            - queued
+            - parallel
+
+    event_mode:
+      name: Betriebsart „event“ (Klicks)
+      icon: mdi:gesture-tap-button
+      collapsed: false
+      input:
+        button_short_press:
+          name: Einfacher Klick
+          description: Aktion bei kurzem Drücken (`single`)
+          default: []
+          selector:
+            action: {}
+        button_double_press:
+          name: Doppelklick
+          description: Aktion bei Doppelklick (`double`)
+          default: []
+          selector:
+            action: {}
+        button_long_press:
+          name: Langer Druck
+          description: Aktion bei langem Drücken (`hold`)
+          default: []
+          selector:
+            action: {}
+
+    command_mode:
+      name: Betriebsart „command“ (optional)
+      description: >
+        Nur nötig, wenn der Taster in der Betriebsart „command“ läuft (z. B. nach
+        versehentlichem Dreifach-Klick). Leer lassen, wenn du nur „event“ nutzt.
+      icon: mdi:lightbulb-group
+      collapsed: true
+      input:
+        cmd_on:
+          name: on
+          description: Aktion bei `on`
+          default: []
+          selector:
+            action: {}
+        cmd_off:
+          name: off
+          description: Aktion bei `off`
+          default: []
+          selector:
+            action: {}
+        cmd_brightness_step_up:
+          name: brightness_step_up
+          description: Aktion bei `brightness_step_up`
+          default: []
+          selector:
+            action: {}
+        cmd_brightness_step_down:
+          name: brightness_step_down
+          description: Aktion bei `brightness_step_down`
+          default: []
+          selector:
+            action: {}
+        cmd_brightness_move_to_level:
+          name: brightness_move_to_level
+          description: Aktion bei `brightness_move_to_level`
+          default: []
+          selector:
+            action: {}
+        cmd_color_temperature_move:
+          name: color_temperature_move
+          description: Aktion bei `color_temperature_move`
+          default: []
+          selector:
+            action: {}
+
+mode: !input mode
+max_exceeded: silent
+
+triggers:
+  # --- Betriebsart "event" ---
+  - trigger: device
+    domain: mqtt
+    device_id: !input zigbee_device
+    type: action
+    subtype: single
+    id: button_short_press
+  - trigger: device
+    domain: mqtt
+    device_id: !input zigbee_device
+    type: action
+    subtype: double
+    id: button_double_press
+  - trigger: device
+    domain: mqtt
+    device_id: !input zigbee_device
+    type: action
+    subtype: hold
+    id: button_long_press
+  # --- Betriebsart "command" ---
+  - trigger: device
+    domain: mqtt
+    device_id: !input zigbee_device
+    type: action
+    subtype: "on"
+    id: cmd_on
+  - trigger: device
+    domain: mqtt
+    device_id: !input zigbee_device
+    type: action
+    subtype: "off"
+    id: cmd_off
+  - trigger: device
+    domain: mqtt
+    device_id: !input zigbee_device
+    type: action
+    subtype: brightness_step_up
+    id: cmd_brightness_step_up
+  - trigger: device
+    domain: mqtt
+    device_id: !input zigbee_device
+    type: action
+    subtype: brightness_step_down
+    id: cmd_brightness_step_down
+  - trigger: device
+    domain: mqtt
+    device_id: !input zigbee_device
+    type: action
+    subtype: brightness_move_to_level
+    id: cmd_brightness_move_to_level
+  - trigger: device
+    domain: mqtt
+    device_id: !input zigbee_device
+    type: action
+    subtype: color_temperature_move
+    id: cmd_color_temperature_move
+
+conditions: []
+
+actions:
+  - choose:
+      # --- event ---
+      - conditions:
+          - condition: trigger
+            id: button_short_press
+        sequence: !input button_short_press
+      - conditions:
+          - condition: trigger
+            id: button_double_press
+        sequence: !input button_double_press
+      - conditions:
+          - condition: trigger
+            id: button_long_press
+        sequence: !input button_long_press
+      # --- command ---
+      - conditions:
+          - condition: trigger
+            id: cmd_on
+        sequence: !input cmd_on
+      - conditions:
+          - condition: trigger
+            id: cmd_off
+        sequence: !input cmd_off
+      - conditions:
+          - condition: trigger
+            id: cmd_brightness_step_up
+        sequence: !input cmd_brightness_step_up
+      - conditions:
+          - condition: trigger
+            id: cmd_brightness_step_down
+        sequence: !input cmd_brightness_step_down
+      - conditions:
+          - condition: trigger
+            id: cmd_brightness_move_to_level
+        sequence: !input cmd_brightness_move_to_level
+      - conditions:
+          - condition: trigger
+            id: cmd_color_temperature_move
+        sequence: !input cmd_color_temperature_move
