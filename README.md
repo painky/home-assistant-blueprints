@@ -37,6 +37,34 @@ Datei: [`automation/light/smartlights.yaml`](automation/light/smartlights.yaml)
 | Nachlaufzeit | 2 Minuten |
 | Maximale Bypass-Dauer | 2 Stunden |
 
+## Moes ERS-10TZBVB-AA Smart Button – Zigbee2MQTT (MQTT Device Trigger)
+
+Datei: [`automation/remote/moes-ers-10tzbvb-aa.yaml`](automation/remote/moes-ers-10tzbvb-aa.yaml)
+
+Aufbau angelehnt an den Blueprint „Zigbee2MQTT - Tuya 4-Button Switch (MQTT Device Trigger)“ von rdeangel, angepasst an den Einzeltaster.
+
+### Funktionen
+
+- MQTT-Device-Trigger statt der veralteten `sensor.*_action`-Entität (empfohlener Weg seit Zigbee2MQTT 2.0).
+- Betriebsart **event**: getrennte Aktionen für einfachen Klick (`single`), Doppelklick (`double`) und langen Druck (`hold`).
+- Betriebsart **command** (optional, eingeklappt): Aktionen für `on`, `off`, `brightness_step_up`, `brightness_step_down`, `brightness_move_to_level` und `color_temperature_move`.
+- Automationsmodus (`single`, `restart`, `queued`, `parallel`) wählbar, Standard `parallel`.
+
+### Installation
+
+1. In Home Assistant **Einstellungen → Automatisierungen & Szenen → Blueprints → Blueprint importieren** öffnen und diese URL einfügen:
+   `https://github.com/painky/home-assistant-blueprints/blob/main/automation/remote/moes-ers-10tzbvb-aa.yaml`
+2. Alternativ die Datei nach `/config/blueprints/automation/painky/moes-ers-10tzbvb-aa.yaml` kopieren und Blueprints neu laden.
+3. Automatisierung aus dem Blueprint erstellen, den Taster auswählen und die gewünschten Aktionen eintragen.
+
+### Wichtige Hinweise
+
+- Benötigt Home Assistant ab 2024.10 (neue Schreibweise `triggers:`/`actions:`).
+- Ein Dreifach-Klick wechselt am Taster zwischen `event` und `command`. Zurück auf `event`: an `zigbee2mqtt/<Name>/set` den Payload `{"operation_mode": "event"}` senden.
+- Zigbee2MQTT legt einen Device-Trigger erst an, wenn die Aktion zum ersten Mal gesendet wurde; die Automation übernimmt ihn danach automatisch.
+- Der Taster meldet kein Loslassen – „dimmen, solange gedrückt“ ist damit nicht direkt möglich.
+- Der Blueprint ist nicht auf einer realen Home-Assistant-Installation getestet.
+
 ## Lizenz
 
 Noch keine Lizenz festgelegt.
