@@ -78,13 +78,13 @@ blueprint:
       collapsed: true
       input:
         cmd_on:
-          name: on
+          name: "Ein (on)"
           description: Aktion bei `on`
           default: []
           selector:
             action: {}
         cmd_off:
-          name: off
+          name: "Aus (off)"
           description: Aktion bei `off`
           default: []
           selector:
