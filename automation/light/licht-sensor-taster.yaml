@@ -1,0 +1,236 @@
+blueprint:
+  name: Licht mit Sensoren, Taster und Einfrieren
+  description: >
+    **Sensoren:** Sobald ein Sensor anspricht, geht das Licht an. Sind alle
+    Sensoren wieder frei, geht es nach der Nachlaufzeit aus.
+
+
+    **Taster kurz:** Licht an → sofort aus, ohne Nachlauf. Licht aus → an.
+    Nach dem Ausschalten bleibt das Licht aus, bis alle Sensoren einmal frei
+    waren und danach wieder einer anspricht. Nach dem Einschalten gilt die
+    normale Nachlaufzeit.
+
+
+    **Taster lang:** Der aktuelle Zustand (an oder aus) wird eingefroren, die
+    Sensoren sind wirkungslos. Nach der eingestellten Zeit wird das Licht
+    ausgeschaltet und die Automatik läuft wieder. Vorher beenden: nochmals lang
+    drücken (Licht bleibt zunächst, wie es ist) oder kurz drücken (Licht
+    schaltet um).
+
+
+    **Vorher anlegen:** pro Automation einen eigenen Helfer vom Typ *Timer* mit
+    aktivierter Option *Wiederherstellen*. Solange er läuft, ist das Licht
+    eingefroren.
+  domain: automation
+  source_url: https://github.com/painky/home-assistant-blueprints/blob/main/automation/light/licht-sensor-taster.yaml
+  homeassistant:
+    min_version: "2026.12.0"
+  input:
+    geraete:
+      name: Licht und Sensoren
+      icon: mdi:motion-sensor
+      input:
+        lichter:
+          name: Lichter
+          description: Eine oder mehrere Lampen (auch Schaltaktoren).
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: [light, switch]
+        sensoren:
+          name: Sensoren
+          description: >
+            Beliebig viele Präsenz-, Bewegungsmelder, Tür-/Fensterkontakte usw.
+            "on" bedeutet erkannt/offen, "off" bedeutet frei/geschlossen.
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: [binary_sensor, switch, input_boolean]
+        nachlaufzeit:
+          name: Nachlaufzeit
+          description: So lange bleibt das Licht an, nachdem alle Sensoren frei sind.
+          default: 120
+          selector:
+            number:
+              min: 0
+              max: 3600
+              unit_of_measurement: s
+              mode: box
+    taster:
+      name: Taster
+      icon: mdi:gesture-tap-button
+      input:
+        taster_kurz:
+          name: Taster kurz
+          description: >
+            Auslöser für den kurzen Tastendruck, auch mehrere. Zum Beispiel ein
+            KNX-Telegramm, ein Zigbee2MQTT-Gerät oder eine Zustandsänderung.
+          default: []
+          selector:
+            trigger:
+        taster_lang:
+          name: Taster lang
+          description: Auslöser für den langen Tastendruck, auch mehrere.
+          default: []
+          selector:
+            trigger:
+    einfrieren:
+      name: Einfrieren
+      icon: mdi:snowflake
+      input:
+        einfrier_timer:
+          name: Timer-Helfer
+          description: Eigener Timer für diese Automation, mit "Wiederherstellen".
+          selector:
+            entity:
+              filter:
+                - domain: timer
+        einfrierdauer:
+          name: Einfrierdauer
+          description: Danach wird das Licht ausgeschaltet.
+          default: 4
+          selector:
+            number:
+              min: 0.5
+              max: 48
+              step: 0.5
+              unit_of_measurement: h
+              mode: box
+
+# Jeder neue Auslöser bricht eine laufende Nachlaufzeit ab und bewertet neu.
+mode: restart
+max_exceeded: silent
+
+# Die Reihenfolge ist wichtig: "ereignis" unten leitet aus der Position ab,
+# ob ein Auslöser zu "Taster kurz" oder "Taster lang" gehört.
+triggers:
+  - trigger: state # 0
+    entity_id: !input sensoren
+    to: "on"
+  - trigger: state # 1
+    entity_id: !input sensoren
+    to: "off"
+  - trigger: event # 2
+    event_type: timer.finished
+    event_data:
+      entity_id: !input einfrier_timer
+  - trigger: homeassistant # 3
+    event: start
+  - triggers: !input taster_kurz # ab 4
+  - triggers: !input taster_lang # danach
+
+variables:
+  lichter: !input lichter
+  sensoren: !input sensoren
+  einfrier_timer: !input einfrier_timer
+  einfrierdauer: !input einfrierdauer
+  ausloeser_kurz: !input taster_kurz
+  ereignis: >
+    {% set feste = ['sensor_an', 'sensor_aus', 'einfrieren_ende', 'start'] %}
+    {% set i = trigger.idx | default(-1) | int(-1) %}
+    {% if i < 0 %}manuell
+    {% elif i < feste | count %}{{ feste[i] }}
+    {% elif i < feste | count + ausloeser_kurz | count %}kurz
+    {% else %}lang{% endif %}
+  eingefroren: "{{ is_state(einfrier_timer, 'active') }}"
+  licht_an: "{{ expand(lichter) | selectattr('state', 'eq', 'on') | list | count > 0 }}"
+
+conditions:
+  # Eingefroren: Sensoren und Neustart ignorieren.
+  - "{{ not (eingefroren and ereignis in ['sensor_an', 'sensor_aus', 'start']) }}"
+  # Ein Taster, der nur wieder erreichbar wird, wurde nicht gedrückt.
+  - >
+    {% set von = trigger.from_state | default(none) %}
+    {% set nach = trigger.to_state | default(none) %}
+    {% if ereignis not in ['kurz', 'lang'] or von is none or nach is none %}
+      true
+    {% else %}
+      {{ von.state != 'unavailable'
+         and nach.state not in ['unavailable', 'unknown']
+         and (von.state != 'unknown' or nach.domain in ['event', 'button', 'input_button']) }}
+    {% endif %}
+
+actions:
+  - choose:
+      - alias: Einfrierdauer abgelaufen
+        conditions: "{{ ereignis == 'einfrieren_ende' }}"
+        sequence:
+          - action: homeassistant.turn_off
+            target:
+              entity_id: !input lichter
+          - stop: Einfrierdauer abgelaufen, Licht aus
+
+      - alias: Taster lang, Zustand einfrieren
+        conditions: "{{ ereignis == 'lang' and not eingefroren }}"
+        sequence:
+          - action: timer.start
+            target:
+              entity_id: !input einfrier_timer
+            data:
+              duration: "{{ (einfrierdauer | float * 3600) | round | int }}"
+          - stop: Zustand eingefroren
+
+      - alias: Taster lang, Einfrieren beenden
+        conditions: "{{ ereignis == 'lang' }}"
+        sequence:
+          - action: timer.cancel
+            target:
+              entity_id: !input einfrier_timer
+
+      - alias: Taster kurz, umschalten
+        conditions: "{{ ereignis == 'kurz' }}"
+        sequence:
+          - if: "{{ eingefroren }}"
+            then:
+              - action: timer.cancel
+                target:
+                  entity_id: !input einfrier_timer
+          - if: "{{ licht_an }}"
+            then:
+              - action: homeassistant.turn_off
+                target:
+                  entity_id: !input lichter
+              - stop: Von Hand ausgeschaltet
+          - action: homeassistant.turn_on
+            target:
+              entity_id: !input lichter
+
+      - alias: Sensor spricht neu an, Licht ein
+        # Nur bei echtem Wechsel off -> on, und nur wenn nicht schon vorher ein
+        # anderer Sensor aktiv war: sonst wurde das Licht von Hand ausgeschaltet.
+        # Zwei Sekunden Toleranz für Sensoren, die gleichzeitig ansprechen.
+        conditions: >
+          {{ ereignis == 'sensor_an'
+             and not licht_an
+             and trigger.from_state is not none
+             and trigger.from_state.state == 'off'
+             and expand(sensoren)
+                 | rejectattr('entity_id', 'eq', trigger.entity_id)
+                 | selectattr('state', 'eq', 'on')
+                 | selectattr('last_changed', 'lt',
+                              trigger.to_state.last_changed - timedelta(seconds=2))
+                 | list | count == 0 }}
+        sequence:
+          - action: homeassistant.turn_on
+            target:
+              entity_id: !input lichter
+
+      - alias: Neustart, Sensoren erst verfügbar werden lassen
+        conditions: "{{ ereignis == 'start' }}"
+        sequence:
+          - delay:
+              minutes: 1
+
+  - alias: Warten, bis alle Sensoren frei sind
+    wait_template: >
+      {{ expand(sensoren) | selectattr('state', 'eq', 'on') | list | count == 0 }}
+  - alias: Nachlaufzeit
+    delay:
+      seconds: !input nachlaufzeit
+  - if: "{{ expand(lichter) | selectattr('state', 'eq', 'on') | list | count > 0 }}"
+    then:
+      - action: homeassistant.turn_off
+        target:
+          entity_id: !input lichter

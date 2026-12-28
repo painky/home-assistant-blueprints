@@ -37,6 +37,33 @@ Datei: [`automation/light/smartlights.yaml`](automation/light/smartlights.yaml)
 | Nachlaufzeit | 2 Minuten |
 | Maximale Bypass-Dauer | 2 Stunden |
 
+## Licht mit Sensoren, Taster und Einfrieren
+
+Datei: [`automation/light/licht-sensor-taster.yaml`](automation/light/licht-sensor-taster.yaml)
+
+### Funktionen
+
+- Beliebig viele Sensoren (`binary_sensor`, `switch` oder `input_boolean`) schalten das Licht ein. Sind alle frei, geht es nach der Nachlaufzeit aus (Standard: 120 Sekunden).
+- **Taster kurz:** Licht an → sofort aus, ohne Nachlauf. Licht aus → an, danach gilt die normale Nachlaufzeit.
+- **Taster lang:** Der aktuelle Zustand (an oder aus) wird eingefroren, die Sensoren sind wirkungslos. Nach der Einfrierdauer (Standard: 4 Stunden) geht das Licht aus und die Automatik läuft wieder.
+- Einfrieren vorzeitig beenden: nochmals lang drücken (zurück zur Automatik) oder kurz drücken (Licht schaltet zusätzlich um).
+- Für den Taster ist jeder Home-Assistant-Auslöser möglich, z. B. KNX-Telegramm, Zigbee2MQTT-Gerät, Event-Entität oder Zustandsänderung.
+
+### Installation
+
+1. Pro Automatisierung einen eigenen Helfer vom Typ **Timer** anlegen und **Wiederherstellen** aktivieren.
+2. In Home Assistant **Einstellungen → Automatisierungen & Szenen → Blueprints → Blueprint importieren** öffnen und diese URL einfügen:
+   `https://github.com/painky/home-assistant-blueprints/blob/main/automation/light/licht-sensor-taster.yaml`
+3. Automatisierung aus dem Blueprint erstellen und Lichter, Sensoren, Taster und Timer auswählen.
+
+### Wichtige Hinweise
+
+- Benötigt Home Assistant ab 2026.12 (mit älteren Versionen nicht getestet).
+- Nach dem Ausschalten per Taster bleibt das Licht aus, bis alle Sensoren einmal frei waren und danach wieder einer anspricht.
+- Bei KNX das Telegramm der Gruppenadresse als Auslöser verwenden: Eine `switch`-Entität löst nicht aus, wenn der Taster zweimal denselben Wert sendet.
+- Nach einem Neustart wartet die Automatisierung eine Minute auf die Sensoren und schaltet das Licht dann nach der Nachlaufzeit aus, falls alle frei sind.
+- Die Abläufe sind in einer isolierten Home-Assistant-Instanz (2026.12.2) getestet, nicht mit echten Lampen und Tastern.
+
 ## Moes ERS-10TZBVB-AA Smart Button – Zigbee2MQTT (MQTT Device Trigger)
 
 Datei: [`automation/remote/moes-ers-10tzbvb-aa.yaml`](automation/remote/moes-ers-10tzbvb-aa.yaml)
