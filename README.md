@@ -47,6 +47,7 @@ Datei: [`automation/light/licht-sensor-taster.yaml`](automation/light/licht-sens
 - **Taster kurz:** Licht an → sofort aus, ohne Nachlauf. Licht aus → an, danach gilt die normale Nachlaufzeit.
 - **Taster lang:** Der aktuelle Zustand (an oder aus) wird eingefroren, die Sensoren sind wirkungslos. Nach der Einfrierdauer (Standard: 4 Stunden) geht das Licht aus und die Automatik läuft wieder.
 - Einfrieren vorzeitig beenden: nochmals lang drücken (zurück zur Automatik) oder kurz drücken (Licht schaltet zusätzlich um).
+- Option **Beim Beenden sofort ausschalten** (Standard: aus): Beendet ein langer Druck das Einfrieren und ist kein Sensor aktiv, geht das Licht sofort statt erst nach der Nachlaufzeit aus.
 - Für den Taster ist jeder Home-Assistant-Auslöser möglich, z. B. KNX-Telegramm, Zigbee2MQTT-Gerät, Event-Entität oder Zustandsänderung.
 
 ### Installation
