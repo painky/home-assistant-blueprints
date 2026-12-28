@@ -14,8 +14,8 @@ blueprint:
     **Taster lang:** Der aktuelle Zustand (an oder aus) wird eingefroren, die
     Sensoren sind wirkungslos. Nach der eingestellten Zeit wird das Licht
     ausgeschaltet und die Automatik läuft wieder. Vorher beenden: nochmals lang
-    drücken (Licht bleibt zunächst, wie es ist) oder kurz drücken (Licht
-    schaltet um).
+    drücken (Licht bleibt zunächst, wie es ist, oder geht je nach Einstellung
+    sofort aus) oder kurz drücken (Licht schaltet um).
 
 
     **Vorher anlegen:** pro Automation einen eigenen Helfer vom Typ *Timer* mit
@@ -98,6 +98,14 @@ blueprint:
               step: 0.5
               unit_of_measurement: h
               mode: box
+        ende_sofort_aus:
+          name: Beim Beenden sofort ausschalten
+          description: >
+            Beendet ein langer Druck das Einfrieren und ist kein Sensor aktiv,
+            geht das Licht sofort aus. Ausgeschaltet gilt die Nachlaufzeit.
+          default: false
+          selector:
+            boolean:
 
 # Jeder neue Auslöser bricht eine laufende Nachlaufzeit ab und bewertet neu.
 mode: restart
@@ -126,6 +134,7 @@ variables:
   sensoren: !input sensoren
   einfrier_timer: !input einfrier_timer
   einfrierdauer: !input einfrierdauer
+  ende_sofort_aus: !input ende_sofort_aus
   ausloeser_kurz: !input taster_kurz
   ereignis: >
     {% set feste = ['sensor_an', 'sensor_aus', 'einfrieren_ende', 'start'] %}
@@ -178,6 +187,16 @@ actions:
           - action: timer.cancel
             target:
               entity_id: !input einfrier_timer
+          - if: >
+              {{ ende_sofort_aus
+                 and expand(sensoren) | selectattr('state', 'eq', 'on') | list | count == 0 }}
+            then:
+              - if: "{{ licht_an }}"
+                then:
+                  - action: homeassistant.turn_off
+                    target:
+                      entity_id: !input lichter
+              - stop: Einfrieren beendet, Licht aus
 
       - alias: Taster kurz, umschalten
         conditions: "{{ ereignis == 'kurz' }}"
